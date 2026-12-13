@@ -1,0 +1,23 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: quantcraft-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-quantcraft}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-quantcraft_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-quantcraft}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - quantcraft_pgdata:/var/lib/postgresql/data
+      - ./database/migrations/001_init_quantcraft.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+      - ./database/seeds/002_seed_topics_and_shortcuts.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U quantcraft -d quantcraft"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  quantcraft_pgdata:

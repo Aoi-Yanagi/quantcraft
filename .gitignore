@@ -1,0 +1,188 @@
+
+# ==========================================
+# 1. DEPENDENCIES
+# ==========================================
+node_modules/
+bower_components/
+vendor/
+.pnp/
+.pnp.js
+
+# ==========================================
+# 2. ENVIRONMENT VARIABLES & SECRETS
+# ==========================================
+.env
+.env.*
+!.env.example
+!.env.sample
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+credentials/
+*_secret*
+*_credentials*
+
+# ==========================================
+# 3. BUILD OUTPUT & DISTRIBUTIONS
+# ==========================================
+dist/
+build/
+out/
+.next/
+.nuxt/
+.output/
+coverage/
+.nyc_output/
+*.tsbuildinfo
+
+# ==========================================
+# 4. LOGS & DEBUGGING
+# ==========================================
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+lerna-debug.log*
+debug.log
+
+# ==========================================
+# 5. PYTHON
+# ==========================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+env/
+ENV/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+pip-wheel-metadata/
+
+# ==========================================
+# 6. JAVA / MAVEN / GRADLE
+# ==========================================
+*.class
+*.jar
+*.war
+*.ear
+target/
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# ==========================================
+# 7. REACT / NEXT.JS / VITE
+# ==========================================
+.vite/
+.eslintcache
+.stylelintcache
+.parcel-cache/
+.turbo/
+.vercel/
+.netlify/
+
+# ==========================================
+# 8. DATABASE & LOCAL DATA
+# ==========================================
+*.sqlite
+*.sqlite3
+*.db
+*.db-journal
+*.dump
+*.bak
+database-backups/
+db_backups/
+
+# ==========================================
+# 9. IDE & EDITORS
+# ==========================================
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.sublime-workspace
+*.swp
+*.swo
+*~
+
+# ==========================================
+# 10. OPERATING SYSTEM FILES
+# ==========================================
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+Thumbs.db:encryptable
+Desktop.ini
+$RECYCLE.BIN/
+
+# ==========================================
+# 11. TEMPORARY FILES
+# ==========================================
+tmp/
+temp/
+.cache/
+*.tmp
+*.temp
+*.old
+*.orig
+*.rej
+
+# ==========================================
+# 12. TESTING & REPORTS
+# ==========================================
+test-results/
+playwright-report/
+blob-report/
+.nyc_output/
+junit.xml
+
+# ==========================================
+# 13. DOCKER & LOCAL CONFIGURATION
+# ==========================================
+.docker/
+docker-data/
+*.pid
+*.seed
+
+# ==========================================
+# 14. GENERATED DOCUMENTATION
+# ==========================================
+site/
+docs/_build/
+mkdocs-site/
+
+# ==========================================
+# 15. LARGE / GENERATED FILES
+# ==========================================
+*.iso
+*.img
+*.zip
+*.tar
+*.gz
+*.7z
+*.rar
+
+# ==========================================
+# 16. LOCAL ENVIRONMENT CONFIGURATION
+# ==========================================
+.python-version
+.node-version
+.nvmrc.local
+.DS_Store
+
+# ==========================================
+# END
+# ==========================================

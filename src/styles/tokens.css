@@ -1,0 +1,140 @@
+:root,
+html[data-theme="light"] {
+  color-scheme: light;
+
+  /* Playbook Section 01: Light Canvas, Material & Lighting Tokens */
+  --canvas-base: #DCE3F7;
+  --lavender-light: #D8D2F2;
+  --ivory-glow: #F7F1EC;
+  --canvas-grad-mid: #E4E1F5;
+  --canvas-grad-end: #DCE2F7;
+  --canvas-orb-a: rgba(178, 194, 248, 0.85);
+  --canvas-orb-b: rgba(172, 184, 240, 0.82);
+
+  /* 4-Level Depth Hierarchy (Base, Foreground, Micro — distinct opacity & blur) */
+  --glass-base-fill: rgba(255, 255, 255, 0.42);
+  --glass-fg-fill: rgba(255, 255, 255, 0.72);
+  --glass-micro-fill: rgba(255, 255, 255, 0.56);
+  --glass-well: rgba(114, 126, 186, 0.11);
+  --scrim-fill: rgba(20, 23, 43, 0.28);
+
+  --glass-border: rgba(255, 255, 255, 0.55);
+  --glass-border-strong: rgba(255, 255, 255, 0.82);
+
+  /* Key surfaces only; micro controls intentionally skip backdrop-filter */
+  --blur-base: 20px;
+  --blur-fg: 26px;
+
+  /* Consistent Radius Scale (Playbook: 16–24px) */
+  --radius-sm: 16px;
+  --radius-md: 20px;
+  --radius-lg: 24px;
+  --radius-pill: 9999px;
+
+  /* Soft Blue-Grey Diffuse Shadows */
+  --shadow-base:
+    0 20px 44px -18px rgba(74, 86, 142, 0.22),
+    0 4px 14px -4px rgba(74, 86, 142, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.78);
+  --shadow-fg:
+    0 28px 60px -16px rgba(62, 74, 132, 0.28),
+    0 6px 20px -6px rgba(62, 74, 132, 0.12),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.9);
+  --shadow-micro:
+    0 8px 18px -10px rgba(74, 86, 142, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+
+  /* Typography & Semantic Ink */
+  --ink-primary: #161826;
+  --ink-secondary: #484C66;
+  --ink-muted: #6C718C;
+  --accent-primary: #4B5EE8;
+  --accent-secondary: #7C6BF0;
+  --accent-success: #15803D;
+  --accent-danger: #BE123C;
+  --active-pill: rgba(255, 255, 255, 0.88);
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Atmospheric Midnight Periwinkle-Indigo Spatial Glass */
+  --canvas-base: #0B0E1D;
+  --lavender-light: rgba(124, 107, 240, 0.24);
+  --ivory-glow: rgba(154, 168, 255, 0.12);
+  --canvas-grad-mid: #11152B;
+  --canvas-grad-end: #0D1124;
+  --canvas-orb-a: rgba(76, 96, 214, 0.34);
+  --canvas-orb-b: rgba(112, 92, 224, 0.28);
+
+  --glass-base-fill: rgba(22, 27, 52, 0.56);
+  --glass-fg-fill: rgba(26, 32, 62, 0.82);
+  --glass-micro-fill: rgba(35, 43, 80, 0.68);
+  --glass-well: rgba(144, 158, 240, 0.14);
+  --scrim-fill: rgba(5, 7, 16, 0.58);
+
+  --glass-border: rgba(206, 214, 255, 0.16);
+  --glass-border-strong: rgba(220, 228, 255, 0.28);
+
+  --shadow-base:
+    0 22px 48px -18px rgba(3, 5, 14, 0.68),
+    0 4px 16px -4px rgba(3, 5, 14, 0.42),
+    inset 0 1px 0 rgba(224, 232, 255, 0.18);
+  --shadow-fg:
+    0 30px 68px -16px rgba(2, 4, 12, 0.78),
+    0 8px 24px -6px rgba(2, 4, 12, 0.52),
+    inset 0 1.5px 0 rgba(232, 238, 255, 0.24);
+  --shadow-micro:
+    0 10px 20px -10px rgba(2, 4, 12, 0.56),
+    inset 0 1px 0 rgba(224, 232, 255, 0.2);
+
+  --ink-primary: #F2F4FF;
+  --ink-secondary: #B4BCE0;
+  --ink-muted: #8690BA;
+  --accent-primary: #8C9BFF;
+  --accent-secondary: #B39DFF;
+  --accent-success: #4ADE80;
+  --accent-danger: #FB7185;
+  --active-pill: rgba(140, 155, 255, 0.22);
+}
+
+html.high-contrast {
+  --glass-base-fill: #FFFFFF;
+  --glass-fg-fill: #FFFFFF;
+  --glass-micro-fill: #F4F6FB;
+  --glass-border: #161826;
+  --glass-border-strong: #161826;
+  --blur-base: 0px;
+  --blur-fg: 0px;
+}
+
+html[data-theme="dark"].high-contrast {
+  --glass-base-fill: #101426;
+  --glass-fg-fill: #141930;
+  --glass-micro-fill: #1C2342;
+  --glass-border: #E2E8FF;
+  --glass-border-strong: #FFFFFF;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  html[data-theme="light"] {
+    --glass-base-fill: #FFFFFF;
+    --glass-fg-fill: #FFFFFF;
+    --glass-micro-fill: #F4F6FB;
+    --glass-border: #161826;
+    --glass-border-strong: #161826;
+    --blur-base: 0px;
+    --blur-fg: 0px;
+  }
+
+  html[data-theme="dark"] {
+    --glass-base-fill: #101426;
+    --glass-fg-fill: #141930;
+    --glass-micro-fill: #1C2342;
+    --glass-border: #CBD5FF;
+    --glass-border-strong: #FFFFFF;
+    --blur-base: 0px;
+    --blur-fg: 0px;
+  }
+}
