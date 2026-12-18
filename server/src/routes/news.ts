@@ -20,7 +20,7 @@ const feedQuerySchema = z.object({
   refresh: z.enum(['true', 'false']).optional(),
 });
 
-newsRouter.get('/feed', async (req, res, next) => {
+newsRouter.get('/feed', requireAuth, async (req, res, next) => {
   try {
     const { category, refresh } = feedQuerySchema.parse(req.query);
     const data = await getCategorizedNews(category, refresh === 'true');
@@ -41,7 +41,7 @@ const analyzeSchema = z
     message: 'Provide either news text or an article URL to analyze.',
   });
 
-newsRouter.post('/analyze', async (req, res, next) => {
+newsRouter.post('/analyze', requireAuth, async (req, res, next) => {
   try {
     const body = analyzeSchema.parse(req.body);
     const result = await analyzeNewsToBullet({

@@ -54,13 +54,28 @@ function stripHtmlToText(html: string): string {
 }
 
 async function fetchArticleTextFromUrl(url: string): Promise<{ text: string; pageTitle?: string }> {
-  const res = await fetch(url, {
-    headers: { 'User-Agent': 'QuantCraft-CA-Analyzer/2.0' },
-    signal: AbortSignal.timeout(7000),
-  });
-  if (!res.ok) {
-    throw new Error(`Could not fetch article (HTTP ${res.status})`);
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+      },
+      redirect: 'follow',
+      signal: AbortSignal.timeout(7000),
+    });
+  } catch {
+    throw new Error(
+      'Please paste the article text directly—this website blocked automated fetching or timed out.'
+    );
   }
+
+  if (!res.ok) {
+    throw new Error(
+      `Please paste the article text directly—this publisher returned HTTP ${res.status}.`
+    );
+  }
+
   const html = await res.text();
   const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
   const pageTitle = titleMatch ? stripHtmlToText(titleMatch[1]).slice(0, 140) : undefined;
@@ -72,10 +87,14 @@ async function fetchArticleTextFromUrl(url: string): Promise<{ text: string; pag
     .slice(0, 14)
     .join(' ');
 
-  return {
-    text: joined || stripHtmlToText(html).slice(0, 3000),
-    pageTitle,
-  };
+  const text = joined || stripHtmlToText(html).slice(0, 3000);
+  if (text.length < 40) {
+    throw new Error(
+      'Please paste the article text directly—this URL uses JavaScript redirects or a paywall.'
+    );
+  }
+
+  return { text, pageTitle };
 }
 
 function extractiveBullet(
@@ -87,14 +106,18 @@ function extractiveBullet(
   const sentences = cleaned
     .split(/(?<=[.!?])\s+/)
     .map((s) => s.trim())
-    .filter((s) => s.length >= 25 && s.length <= 320);
+    .filter((s) => s.length >= 20 && s.length <= 320);
 
   const scored = sentences.map((sentence, idx) => {
     let score = idx === 0 ? 4 : idx === 1 ? 2 : 0;
     if (/\d+%|\d+\s*(crore|lakh|billion|million|bps|basis points|trillion)/i.test(sentence)) {
       score += 5;
     }
-    if (/\b(rbi|sebi|nabard|imf|world bank|sbi|upi|mpc|repo|gdp|inflation|budget|ministry|appointed)\b/i.test(sentence)) {
+    if (
+      /\b(rbi|sebi|nabard|imf|world bank|sbi|upi|mpc|repo|gdp|inflation|budget|ministry|appointed)\b/i.test(
+        sentence
+      )
+    ) {
       score += 4;
     }
     return { sentence, idx, score };
@@ -107,19 +130,25 @@ function extractiveBullet(
     .map((item) => item.sentence);
 
   const bulletSummary =
-    picked.length > 0 ? picked.join(' ') : cleaned.slice(0, 360) + (cleaned.length > 360 ? '…' : '');
+    picked.length > 0
+      ? picked.join(' ')
+      : cleaned.slice(0, 360) + (cleaned.length > 360 ? '…' : '');
 
   const category = categoryHint ?? inferCategory(`${titleHint ?? ''} ${bulletSummary}`);
   const title =
-    titleHint?.trim() ||
-    (picked[0] ?? cleaned).slice(0, 95).replace(/[.,;:\s]+$/, '');
+    titleHint?.trim() || (picked[0] ?? cleaned).slice(0, 95).replace(/[.,;:\s]+$/, '');
 
   const examHookMap: Record<NewsCategory, string> = {
-    banking: 'RBI Grade B / SBI PO Banking Awareness — note exact rates, regulator, and effective dates.',
-    financial: 'RBI Grade B ESI & Finance — remember headline percentages, outlay figures, and agencies.',
-    appointments: 'Static + Current GA — memorize exact appointee name, role, institution, and predecessor.',
-    international: 'Global Affairs GA — focus on host country, summit theme, and India bilateral impact.',
-    national: 'National Affairs GA — track launching ministry, target beneficiaries, and key metrics.',
+    banking:
+      'RBI Grade B / SBI PO Banking Awareness — note exact rates, regulator, and effective dates.',
+    financial:
+      'RBI Grade B ESI & Finance — remember headline percentages, outlay figures, and agencies.',
+    appointments:
+      'Static + Current GA — memorize exact appointee name, role, institution, and predecessor.',
+    international:
+      'Global Affairs GA — focus on host country, summit theme, and India bilateral impact.',
+    national:
+      'National Affairs GA — track launching ministry, target beneficiaries, and key metrics.',
   };
 
   return {
@@ -148,16 +177,17 @@ export async function analyzeNewsToBullet(input: {
     }
   }
 
-  if (sourceText.length < 30) {
-    throw new Error('Please paste at least 1–2 sentences of news text or a readable article URL.');
+  if (sourceText.length < 20) {
+    throw new Error('Please paste at least a headline or 1–2 sentences of news text, or a readable URL.');
   }
 
   const ai = await generateWithAI({
     systemPrompt: `You are an expert RBI Grade B and SBI/IBPS PO Current Affairs mentor.
-Summarize the news article into a crisp, fact-dense 2 to 3 sentence revision bullet keeping all exact figures, percentages, dates, names, and institutions.
-Also classify it strictly into one of: "banking", "financial", "national", "international", "appointments".
+Write a crisp, fact-dense revision summary of STRICTLY 2 to 3 complete sentences (45–85 words total).
+Preserve every exact number, percentage, date, name, and institution from the source. If only a brief headline/excerpt is provided, clearly explain the core development and the regulatory/exam context without inventing unverified statistics.
+Classify strictly into one of: "banking", "financial", "national", "international", "appointments".
 Return ONLY valid JSON with keys: "title", "category", "bulletSummary", "examHook".`,
-    userPrompt: `${titleHint ? `Headline: ${titleHint}\n` : ''}Article:\n${sourceText.slice(0, 6000)}`,
+    userPrompt: `${titleHint ? `Headline: ${titleHint}\n` : ''}Content:\n${sourceText.slice(0, 6000)}`,
     temperature: 0.2,
     maxTokens: 512,
     jsonMode: true,
