@@ -1,3 +1,4 @@
+import { extractJsonObject, generateWithAI, type AiProviderName } from './aiProvider.js';
 import type { NewsCategory } from './newsFeeds.js';
 
 export interface AnalyzedBullet {
@@ -5,22 +6,30 @@ export interface AnalyzedBullet {
   category: NewsCategory;
   bulletSummary: string;
   examHook: string;
-  mode: 'gemini' | 'extractive';
+  mode: AiProviderName | 'extractive';
 }
 
+const VALID_CATEGORIES = new Set<NewsCategory>([
+  'banking',
+  'financial',
+  'national',
+  'international',
+  'appointments',
+]);
+
 const CATEGORY_KEYWORDS: Record<NewsCategory, RegExp> = {
-  banking: /\b(rbi|repo rate|crr|slr|npa|sbi|hdfc|icici|upi|npci|basel|scheduled bank|mpc|liquidity)\b/i,
-  financial: /\b(sebi|gdp|inflation|cpi|wpi|fiscal|budget|sensex|nifty|forex|bond|rupee|crore|billion|imf|world bank)\b/i,
-  appointments: /\b(appointed|chairman|governor|ceo|md|committee|award|index|rank|summit|report)\b/i,
-  international: /\b(un|g20|brics|usa|china|europe|uk|japan|global|bilateral|treaty|nato|who)\b/i,
+  appointments: /\b(appointed|chairman|chairperson|governor|ceo|md|takes charge|sworn in|elected)\b/i,
+  banking: /\b(rbi|repo rate|crr|slr|npa|sbi|hdfc|icici|upi|npci|basel|scheduled bank|mpc|sebi|nabard)\b/i,
+  financial: /\b(gdp|inflation|cpi|wpi|fiscal|budget|sensex|nifty|forex|bond|rupee|crore|billion|imf|world bank|gst)\b/i,
+  international: /\b(un|g20|brics|usa|china|europe|uk|japan|global|bilateral|treaty|nato|who|russia|ukraine)\b/i,
   national: /\b(india|parliament|cabinet|ministry|supreme court|state|scheme|yojana|isro|defence)\b/i,
 };
 
 function inferCategory(text: string): NewsCategory {
   const order: NewsCategory[] = [
+    'appointments',
     'banking',
     'financial',
-    'appointments',
     'international',
     'national',
   ];
@@ -34,159 +43,92 @@ function stripHtmlToText(html: string): string {
   return html
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&amp;/g, '&')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
     .replace(/&nbsp;/g, ' ')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
     .replace(/\s+/g, ' ')
     .trim();
 }
 
-export async function fetchArticleTextFromUrl(url: string): Promise<{ text: string; pageTitle?: string }> {
+async function fetchArticleTextFromUrl(url: string): Promise<{ text: string; pageTitle?: string }> {
   const res = await fetch(url, {
-    headers: { 'User-Agent': 'QuantCraft-CA-Analyzer/1.0' },
+    headers: { 'User-Agent': 'QuantCraft-CA-Analyzer/2.0' },
     signal: AbortSignal.timeout(7000),
   });
   if (!res.ok) {
-    throw new Error(`Could not fetch article URL (HTTP ${res.status})`);
+    throw new Error(`Could not fetch article (HTTP ${res.status})`);
   }
   const html = await res.text();
   const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
   const pageTitle = titleMatch ? stripHtmlToText(titleMatch[1]).slice(0, 140) : undefined;
-  const paragraphs = (html.match(/<p\b[^>]*>[\s\S]*?<\/p>/gi) ?? [])
+
+  const paragraphs = html.match(/<p\b[^>]*>[\s\S]*?<\/p>/gi) ?? [];
+  const joined = paragraphs
     .map((p) => stripHtmlToText(p))
-    .filter((p) => p.length > 45);
+    .filter((p) => p.length > 45)
+    .slice(0, 14)
+    .join(' ');
 
-  const combined = paragraphs.length > 0 ? paragraphs.join(' ') : stripHtmlToText(html);
-  return { text: combined.slice(0, 6000), pageTitle };
+  return {
+    text: joined || stripHtmlToText(html).slice(0, 3000),
+    pageTitle,
+  };
 }
 
-function scoreSentence(sentence: string, idx: number): number {
-  let score = idx < 3 ? 3 : 0;
-  if (/(\d+%|\u20B9|\$|crore|lakh|billion|million|bps|202\d)/i.test(sentence)) score += 4;
-  if (/(rbi|sebi|nabard|ministry|cabinet|imf|world bank|upi|gdp|cpi|launched|approved|signed)/i.test(sentence)) {
-    score += 3;
-  }
-  if (sentence.length >= 60 && sentence.length <= 240) score += 2;
-  return score;
-}
-
-function extractiveAnalyze(
+function extractiveBullet(
   rawText: string,
-  providedTitle?: string,
-  providedCategory?: NewsCategory
+  titleHint?: string,
+  categoryHint?: NewsCategory
 ): AnalyzedBullet {
-  const clean = rawText.replace(/\s+/g, ' ').trim();
-  const sentences = clean
+  const cleaned = rawText.replace(/\s+/g, ' ').trim();
+  const sentences = cleaned
     .split(/(?<=[.!?])\s+/)
     .map((s) => s.trim())
-    .filter((s) => s.length >= 30);
+    .filter((s) => s.length >= 25 && s.length <= 320);
 
-  const scored = sentences.map((sentence, idx) => ({
-    sentence,
-    idx,
-    score: scoreSentence(sentence, idx),
-  }));
+  const scored = sentences.map((sentence, idx) => {
+    let score = idx === 0 ? 4 : idx === 1 ? 2 : 0;
+    if (/\d+%|\d+\s*(crore|lakh|billion|million|bps|basis points|trillion)/i.test(sentence)) {
+      score += 5;
+    }
+    if (/\b(rbi|sebi|nabard|imf|world bank|sbi|upi|mpc|repo|gdp|inflation|budget|ministry|appointed)\b/i.test(sentence)) {
+      score += 4;
+    }
+    return { sentence, idx, score };
+  });
 
-  const top = scored
+  const picked = scored
     .sort((a, b) => b.score - a.score)
     .slice(0, 3)
     .sort((a, b) => a.idx - b.idx)
-    .map((x) => x.sentence);
+    .map((item) => item.sentence);
 
   const bulletSummary =
-    top.length > 0 ? top.join(' ') : clean.slice(0, 360);
+    picked.length > 0 ? picked.join(' ') : cleaned.slice(0, 360) + (cleaned.length > 360 ? '…' : '');
 
+  const category = categoryHint ?? inferCategory(`${titleHint ?? ''} ${bulletSummary}`);
   const title =
-    providedTitle?.trim() ||
-    (sentences[0] ? sentences[0].slice(0, 96).replace(/[.?!]+$/, '') : 'Current Affairs Note');
+    titleHint?.trim() ||
+    (picked[0] ?? cleaned).slice(0, 95).replace(/[.,;:\s]+$/, '');
 
-  const category = providedCategory ?? inferCategory(`${title} ${bulletSummary}`);
-
-  const statMatches = bulletSummary.match(
-    /(\u20B9[\d,.]+\s*(?:crore|lakh|trillion)?|\d+(?:\.\d+)?%|\d+\s*bps|RBI|SEBI|NABARD|IMF|World Bank)/gi
-  );
-  const uniqueHooks = Array.from(new Set((statMatches ?? []).map((m) => m.trim()))).slice(0, 4);
-  const examHook =
-    uniqueHooks.length > 0
-      ? `Key exam anchors: ${uniqueHooks.join(' · ')}`
-      : `Tag for ${category.toUpperCase()} revision (Who / What / Statutory Body).`;
+  const examHookMap: Record<NewsCategory, string> = {
+    banking: 'RBI Grade B / SBI PO Banking Awareness — note exact rates, regulator, and effective dates.',
+    financial: 'RBI Grade B ESI & Finance — remember headline percentages, outlay figures, and agencies.',
+    appointments: 'Static + Current GA — memorize exact appointee name, role, institution, and predecessor.',
+    international: 'Global Affairs GA — focus on host country, summit theme, and India bilateral impact.',
+    national: 'National Affairs GA — track launching ministry, target beneficiaries, and key metrics.',
+  };
 
   return {
     title,
     category,
     bulletSummary,
-    examHook,
+    examHook: examHookMap[category],
     mode: 'extractive',
   };
-}
-
-async function tryGeminiAnalyze(
-  rawText: string,
-  providedTitle?: string,
-  providedCategory?: NewsCategory
-): Promise<AnalyzedBullet | null> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return null;
-
-  const prompt = [
-    'You are an RBI Grade B & SBI PO Current Affairs editor.',
-    'Analyze the news below and return ONLY valid JSON with keys:',
-    '{"title": string (<= 90 chars), "category": "financial"|"national"|"international"|"banking"|"appointments", "bulletSummary": string (strictly 2 to 3 crisp, fact-dense sentences with figures/dates/bodies), "examHook": string (1 short line of static GK / likely exam question angle)}.',
-    providedTitle ? `Suggested headline: ${providedTitle}` : '',
-    providedCategory ? `Preferred category: ${providedCategory}` : '',
-    `News content:\n${rawText.slice(0, 4500)}`,
-  ]
-    .filter(Boolean)
-    .join('\n');
-
-  try {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
-        }),
-        signal: AbortSignal.timeout(12_000),
-      }
-    );
-    if (!res.ok) return null;
-
-    const data = (await res.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    };
-    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!text) return null;
-
-    const parsed = JSON.parse(text) as Partial<AnalyzedBullet>;
-    if (!parsed.bulletSummary) return null;
-
-    const validCats: NewsCategory[] = [
-      'financial',
-      'national',
-      'international',
-      'banking',
-      'appointments',
-    ];
-    const cat =
-      parsed.category && validCats.includes(parsed.category)
-        ? parsed.category
-        : (providedCategory ?? inferCategory(parsed.bulletSummary));
-
-    return {
-      title: parsed.title?.trim() || providedTitle?.trim() || 'Current Affairs Digest',
-      category: cat,
-      bulletSummary: parsed.bulletSummary.trim(),
-      examHook: parsed.examHook?.trim() || 'Review key figures & implementing body.',
-      mode: 'gemini',
-    };
-  } catch {
-    return null;
-  }
 }
 
 export async function analyzeNewsToBullet(input: {
@@ -195,23 +137,56 @@ export async function analyzeNewsToBullet(input: {
   title?: string;
   category?: NewsCategory;
 }): Promise<AnalyzedBullet> {
-  let content = input.text?.trim() ?? '';
-  let resolvedTitle = input.title?.trim();
+  let sourceText = input.text?.trim() ?? '';
+  let titleHint = input.title?.trim();
 
-  if (!content && input.url) {
+  if (!sourceText && input.url) {
     const fetched = await fetchArticleTextFromUrl(input.url);
-    content = fetched.text;
-    if (!resolvedTitle && fetched.pageTitle) {
-      resolvedTitle = fetched.pageTitle;
+    sourceText = fetched.text;
+    if (!titleHint && fetched.pageTitle) {
+      titleHint = fetched.pageTitle;
     }
   }
 
-  if (content.length < 20) {
-    throw new Error('Please paste at least 20 characters of news text or a readable article URL.');
+  if (sourceText.length < 30) {
+    throw new Error('Please paste at least 1–2 sentences of news text or a readable article URL.');
   }
 
-  const aiResult = await tryGeminiAnalyze(content, resolvedTitle, input.category);
-  if (aiResult) return aiResult;
+  const ai = await generateWithAI({
+    systemPrompt: `You are an expert RBI Grade B and SBI/IBPS PO Current Affairs mentor.
+Summarize the news article into a crisp, fact-dense 2 to 3 sentence revision bullet keeping all exact figures, percentages, dates, names, and institutions.
+Also classify it strictly into one of: "banking", "financial", "national", "international", "appointments".
+Return ONLY valid JSON with keys: "title", "category", "bulletSummary", "examHook".`,
+    userPrompt: `${titleHint ? `Headline: ${titleHint}\n` : ''}Article:\n${sourceText.slice(0, 6000)}`,
+    temperature: 0.2,
+    maxTokens: 512,
+    jsonMode: true,
+  });
 
-  return extractiveAnalyze(content, resolvedTitle, input.category);
+  if (ai) {
+    const parsed = extractJsonObject<{
+      title?: string;
+      category?: string;
+      bulletSummary?: string;
+      examHook?: string;
+    }>(ai.text);
+
+    if (parsed?.bulletSummary) {
+      const cat = parsed.category as NewsCategory | undefined;
+      return {
+        title: parsed.title?.trim() || titleHint || 'Current Affairs Note',
+        category:
+          cat && VALID_CATEGORIES.has(cat)
+            ? cat
+            : input.category ?? inferCategory(parsed.bulletSummary),
+        bulletSummary: parsed.bulletSummary.trim(),
+        examHook:
+          parsed.examHook?.trim() ||
+          'High-yield RBI / Banking Current Affairs — revise exact figures and institutions.',
+        mode: ai.provider,
+      };
+    }
+  }
+
+  return extractiveBullet(sourceText, titleHint, input.category);
 }

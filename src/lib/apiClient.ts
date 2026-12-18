@@ -31,6 +31,8 @@ export type NewsCategory =
   | 'international'
   | 'appointments';
 
+export type AiProviderMode = 'gemini' | 'groq' | 'openrouter';
+
 export interface NewsItem {
   id: string;
   title: string;
@@ -41,12 +43,19 @@ export interface NewsItem {
   publishedAt: string;
 }
 
+export interface NewsFeedPayload {
+  items: NewsItem[];
+  updatedAt: string;
+  categorizedBy?: AiProviderMode | 'rules';
+  sourceMode?: 'gnews' | 'newsdata' | 'rss';
+}
+
 export interface AnalyzedBullet {
   title: string;
   category: NewsCategory;
   bulletSummary: string;
   examHook: string;
-  mode: 'gemini' | 'extractive';
+  mode: AiProviderMode | 'extractive';
 }
 
 export interface SavedCurrentAffairsNote {
@@ -244,19 +253,19 @@ export async function submitCalcGymSession(payload: {
 export async function fetchNewsFeed(
   category: NewsCategory | 'all' = 'all',
   refresh = false
-): Promise<{ items: NewsItem[]; updatedAt: string }> {
+): Promise<NewsFeedPayload> {
   const params = new URLSearchParams({
     category,
     ...(refresh ? { refresh: 'true' } : {}),
   });
   const res = await fetch(`${API_BASE}/news/feed?${params.toString()}`, {
     headers: authHeaders(),
-    signal: AbortSignal.timeout(8000),
+    signal: AbortSignal.timeout(12000),
   });
   if (!res.ok) {
     throw new Error(`Unable to load news feed (HTTP ${res.status})`);
   }
-  return (await res.json()) as { items: NewsItem[]; updatedAt: string };
+  return (await res.json()) as NewsFeedPayload;
 }
 
 export async function analyzeNewsArticle(payload: {

@@ -2,7 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { ExternalLink, Newspaper, RefreshCw, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { FloatingPanel } from '../surfaces/FloatingPanel';
-import { fetchNewsFeed, type NewsCategory, type NewsItem } from '../../lib/apiClient';
+import {
+  fetchNewsFeed,
+  type AiProviderMode,
+  type NewsCategory,
+  type NewsItem,
+} from '../../lib/apiClient';
 
 const CATEGORIES: Array<{ id: NewsCategory | 'all'; label: string }> = [
   { id: 'all', label: 'All' },
@@ -21,6 +26,13 @@ const CATEGORY_COLORS: Record<NewsCategory, string> = {
   appointments: '#DB2777',
 };
 
+const PROVIDER_LABELS: Record<AiProviderMode | 'rules', string> = {
+  gemini: 'AI: Gemini',
+  groq: 'AI: Groq',
+  openrouter: 'AI: OpenRouter',
+  rules: 'Rules',
+};
+
 function formatTimeAgo(iso: string): string {
   const diffMs = Date.now() - new Date(iso).getTime();
   if (!Number.isFinite(diffMs) || diffMs < 60_000) return 'just now';
@@ -36,6 +48,7 @@ export function NewsStackRail() {
   const [category, setCategory] = useState<NewsCategory | 'all'>('all');
   const [items, setItems] = useState<NewsItem[]>([]);
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
+  const [categorizedBy, setCategorizedBy] = useState<AiProviderMode | 'rules'>('rules');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -45,8 +58,11 @@ export function NewsStackRail() {
       setError(null);
       try {
         const res = await fetchNewsFeed(category, forceRefresh);
-        setItems(res.items);
+        const strictItems =
+          category === 'all' ? res.items : res.items.filter((item) => item.category === category);
+        setItems(strictItems);
         setUpdatedAt(res.updatedAt);
+        if (res.categorizedBy) setCategorizedBy(res.categorizedBy);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Unable to reach news server');
       } finally {
@@ -68,6 +84,9 @@ export function NewsStackRail() {
     navigate('/news', { state: { prefillItem: item } });
   };
 
+  const visibleItems =
+    category === 'all' ? items : items.filter((item) => item.category === category);
+
   return (
     <aside
       aria-label="Live Current Affairs News Stack"
@@ -83,7 +102,12 @@ export function NewsStackRail() {
               <Newspaper className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <div className="text-xs font-bold tracking-tight">Live News Stack</div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs font-bold tracking-tight">Live News Stack</span>
+                <span className="text-[9px] px-1.5 py-0.5 rounded-full glass-micro text-[var(--ink-secondary)]">
+                  {PROVIDER_LABELS[categorizedBy]}
+                </span>
+              </div>
               <div className="text-[10px] text-[var(--ink-secondary)] truncate">
                 {updatedAt ? `Updated ${formatTimeAgo(updatedAt)}` : 'RBI & Bank Current Affairs'}
               </div>
@@ -137,7 +161,7 @@ export function NewsStackRail() {
             </div>
           )}
 
-          {!error && loading && items.length === 0 && (
+          {!error && loading && visibleItems.length === 0 && (
             <div className="space-y-2.5">
               {[0, 1, 2, 3].map((idx) => (
                 <div key={idx} className="glass-micro rounded-2xl p-3 animate-pulse space-y-2">
@@ -149,13 +173,13 @@ export function NewsStackRail() {
             </div>
           )}
 
-          {!error && !loading && items.length === 0 && (
+          {!error && !loading && visibleItems.length === 0 && (
             <div className="glass-micro rounded-2xl p-4 text-xs text-[var(--ink-secondary)] text-center">
               No headlines in this category right now.
             </div>
           )}
 
-          {items.map((item) => (
+          {visibleItems.map((item) => (
             <article
               key={item.id}
               className="glass-micro rounded-2xl p-3 space-y-2 border border-[var(--glass-border)]"

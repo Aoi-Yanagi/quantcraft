@@ -35,6 +35,13 @@ const CATEGORIES: Array<{ id: NewsCategory; label: string }> = [
   { id: 'appointments', label: 'Appointments' },
 ];
 
+const MODE_LABELS: Record<AnalyzedBullet['mode'], string> = {
+  gemini: 'Gemini AI',
+  groq: 'Groq AI (Llama 3.3)',
+  openrouter: 'OpenRouter AI',
+  extractive: 'Extractive Scorer',
+};
+
 interface LocationState {
   prefillItem?: NewsItem;
 }
@@ -65,6 +72,7 @@ export function CurrentAffairsWorkspace() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // Mobile/tablet live headlines list (visible below xl)
+  const [feedFilter, setFeedFilter] = useState<NewsCategory | 'all'>('all');
   const [mobileFeed, setMobileFeed] = useState<NewsItem[]>([]);
   const [loadingFeed, setLoadingFeed] = useState(false);
 
@@ -88,17 +96,24 @@ export function CurrentAffairsWorkspace() {
     void loadNotes();
   }, [loadNotes]);
 
-  const loadMobileFeed = useCallback(async (forceRefresh = false) => {
-    setLoadingFeed(true);
-    try {
-      const res = await fetchNewsFeed('all', forceRefresh);
-      setMobileFeed(res.items.slice(0, 12));
-    } catch {
-      setMobileFeed([]);
-    } finally {
-      setLoadingFeed(false);
-    }
-  }, []);
+  const loadMobileFeed = useCallback(
+    async (forceRefresh = false) => {
+      setLoadingFeed(true);
+      try {
+        const res = await fetchNewsFeed(feedFilter, forceRefresh);
+        const strictItems =
+          feedFilter === 'all'
+            ? res.items
+            : res.items.filter((item) => item.category === feedFilter);
+        setMobileFeed(strictItems.slice(0, 16));
+      } catch {
+        setMobileFeed([]);
+      } finally {
+        setLoadingFeed(false);
+      }
+    },
+    [feedFilter]
+  );
 
   useEffect(() => {
     void loadMobileFeed(false);
@@ -126,7 +141,6 @@ export function CurrentAffairsWorkspace() {
     []
   );
 
-  // Auto-populate and analyze if user clicked "Analyze →" from NewsStackRail
   useEffect(() => {
     const state = location.state as LocationState | null;
     const item = state?.prefillItem;
@@ -240,6 +254,11 @@ export function CurrentAffairsWorkspace() {
     });
   };
 
+  const visibleMobileFeed =
+    feedFilter === 'all'
+      ? mobileFeed
+      : mobileFeed.filter((item) => item.category === feedFilter);
+
   return (
     <div className="space-y-6">
       <div className="space-y-1">
@@ -350,7 +369,7 @@ export function CurrentAffairsWorkspace() {
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold">Analyzed Revision Bullet</span>
               <span className="text-[10px] px-2.5 py-0.5 rounded-full glass-micro text-[var(--ink-secondary)]">
-                Mode: {result.mode === 'gemini' ? 'Gemini AI' : 'Extractive Scorer'}
+                Mode: {MODE_LABELS[result.mode]}
               </span>
             </div>
 
@@ -408,7 +427,7 @@ export function CurrentAffairsWorkspace() {
 
       {/* Mobile & Tablet Live Headlines (hidden on xl where side rail is always visible) */}
       <GlassSurface level="base" className="xl:hidden p-5 space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Newspaper className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
             <h2 className="text-sm font-bold">Live Headlines</h2>
@@ -424,28 +443,52 @@ export function CurrentAffairsWorkspace() {
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          {mobileFeed.map((item) => (
-            <div
-              key={item.id}
-              className="glass-micro rounded-2xl p-3 space-y-1.5 border border-[var(--glass-border)]"
+        <div className="flex flex-wrap gap-1.5">
+          {([{ id: 'all', label: 'All' }, ...CATEGORIES] as const).map((cat) => (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => setFeedFilter(cat.id)}
+              className="px-2.5 py-1 rounded-full text-[11px] font-semibold"
+              style={
+                feedFilter === cat.id
+                  ? { backgroundColor: 'var(--accent-primary)', color: '#FFFFFF' }
+                  : { backgroundColor: 'var(--glass-well)', color: 'var(--ink-secondary)' }
+              }
             >
-              <div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ink-secondary)]">
-                {item.category} · {item.source}
-              </div>
-              <div className="text-xs font-semibold line-clamp-2">{item.title}</div>
-              <button
-                type="button"
-                onClick={() => handlePrefillFromMobileFeed(item)}
-                className="text-[11px] font-semibold inline-flex items-center gap-1"
-                style={{ color: 'var(--accent-primary)' }}
-              >
-                <Sparkles className="w-3 h-3" />
-                <span>Analyze →</span>
-              </button>
-            </div>
+              {cat.label}
+            </button>
           ))}
         </div>
+
+        {visibleMobileFeed.length === 0 ? (
+          <div className="glass-micro rounded-2xl p-4 text-xs text-[var(--ink-secondary)] text-center">
+            {loadingFeed ? 'Loading headlines...' : 'No headlines in this category right now.'}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {visibleMobileFeed.map((item) => (
+              <div
+                key={item.id}
+                className="glass-micro rounded-2xl p-3 space-y-1.5 border border-[var(--glass-border)]"
+              >
+                <div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ink-secondary)]">
+                  {item.category} · {item.source}
+                </div>
+                <div className="text-xs font-semibold line-clamp-2">{item.title}</div>
+                <button
+                  type="button"
+                  onClick={() => handlePrefillFromMobileFeed(item)}
+                  className="text-[11px] font-semibold inline-flex items-center gap-1"
+                  style={{ color: 'var(--accent-primary)' }}
+                >
+                  <Sparkles className="w-3 h-3" />
+                  <span>Analyze →</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </GlassSurface>
 
       {/* Saved Current Affairs Notebook */}
