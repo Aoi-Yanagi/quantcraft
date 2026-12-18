@@ -1,12 +1,20 @@
+import 'dotenv/config';
 import { Pool } from 'pg';
 
 const connectionString =
   process.env.DATABASE_URL ?? 'postgres://quantcraft:quantcraft_dev@localhost:5432/quantcraft';
 
+const needsSsl =
+  connectionString.includes('neon.tech') ||
+  connectionString.includes('sslmode=require') ||
+  process.env.DATABASE_SSL === 'true';
+
 export const pool = new Pool({
   connectionString,
-  max: 10,
+  ssl: needsSsl ? { rejectUnauthorized: false } : undefined,
+  max: 5,
   idleTimeoutMillis: 30_000,
+  connectionTimeoutMillis: 10_000,
 });
 
 const DEFAULT_EMAIL = process.env.DEFAULT_USER_EMAIL ?? 'aspirant@quantcraft.app';

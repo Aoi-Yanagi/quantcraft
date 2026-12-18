@@ -6,6 +6,7 @@ import { RecentActivity } from '../components/dashboard/RecentActivity';
 import { DailyGridWorkspace } from '../features/grid/DailyGridWorkspace';
 import { CalcGymWorkspace } from '../features/calc/CalcGymWorkspace';
 import { ShortcutsWorkspace } from '../features/shortcuts/ShortcutsWorkspace';
+import { CurrentAffairsWorkspace } from '../features/news/CurrentAffairsWorkspace';
 import { GlassSurface } from '../components/surfaces/GlassSurface';
 import { useUiStore } from '../store/uiStore';
 import { pageTransition } from '../animations/transitions';
@@ -66,6 +67,7 @@ export function AppRoutes() {
           <Route path="/grid" element={<DailyGridWorkspace />} />
           <Route path="/calc" element={<CalcGymWorkspace />} />
           <Route path="/shortcuts" element={<ShortcutsWorkspace />} />
+          <Route path="/news" element={<CurrentAffairsWorkspace />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Routes>
       </motion.main>

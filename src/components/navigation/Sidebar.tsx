@@ -1,4 +1,4 @@
-import { Home, Grid3X3, Zap, Layers, Settings, ChevronsUpDown } from 'lucide-react';
+import { Home, Grid3X3, Zap, Layers, Newspaper, Settings, ChevronsUpDown } from 'lucide-react';
 import { LayoutGroup } from 'motion/react';
 import { useLocation, useNavigate } from 'react-router';
 import { FloatingPanel } from '../surfaces/FloatingPanel';
@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { path: '/grid', label: 'Daily 4×4', icon: Grid3X3 },
   { path: '/calc', label: 'Calc Gym', icon: Zap },
   { path: '/shortcuts', label: 'Shortcuts', icon: Layers },
+  { path: '/news', label: 'News & CA', icon: Newspaper },
   { path: '/settings', label: 'Settings', icon: Settings },
 ] as const;
 

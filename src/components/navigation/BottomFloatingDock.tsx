@@ -1,4 +1,4 @@
-import { Home, Grid3X3, Zap, Layers, ChevronUp } from 'lucide-react';
+import { Home, Grid3X3, Zap, Layers, Newspaper, ChevronUp } from 'lucide-react';
 import { LayoutGroup, motion } from 'motion/react';
 import { useLocation, useNavigate } from 'react-router';
 import { useFloatingDock } from '../../hooks/useFloatingDock';
@@ -10,6 +10,7 @@ const DOCK_ITEMS = [
   { path: '/grid', label: '4×4', icon: Grid3X3 },
   { path: '/calc', label: 'Gym', icon: Zap },
   { path: '/shortcuts', label: 'Shortcuts', icon: Layers },
+  { path: '/news', label: 'News', icon: Newspaper },
 ] as const;
 
 export function BottomFloatingDock() {
@@ -57,7 +58,7 @@ export function BottomFloatingDock() {
                     type="button"
                     onClick={() => navigate(item.path)}
                     aria-current={active ? 'page' : undefined}
-                    className="relative flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-semibold"
+                    className="relative flex items-center gap-2 px-3 py-2 rounded-full text-xs font-semibold"
                     style={{ color: active ? 'var(--accent-primary)' : 'var(--ink-secondary)' }}
                   >
                     {active && (
